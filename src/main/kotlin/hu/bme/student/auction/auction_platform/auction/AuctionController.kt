@@ -1,5 +1,6 @@
 package hu.bme.student.auction.auction_platform.auction
 
+import hu.bme.student.auction.auction_platform.user.User
 import jakarta.validation.Valid
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
@@ -45,6 +46,14 @@ class AuctionController(
         @PageableDefault(size = 20, sort = ["startTime"], direction = Sort.Direction.DESC) pageable: Pageable
     ): ResponseEntity<Page<AuctionResponse>> {
         return ResponseEntity.ok(auctionService.getAuctionsBySeller(sellerId, pageable))
+    }
+
+    @GetMapping("/won")
+    fun listWonAuctions(
+        @AuthenticationPrincipal currentUser: User,
+        @PageableDefault(size = 20, sort = ["endTime"], direction = Sort.Direction.DESC) pageable: Pageable
+    ): ResponseEntity<Page<AuctionResponse>> {
+        return ResponseEntity.ok(auctionService.getWonAuctions(currentUser.id!!, pageable))
     }
 
     @PatchMapping("/{id}/cancel")

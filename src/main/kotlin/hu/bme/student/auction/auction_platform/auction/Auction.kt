@@ -11,7 +11,8 @@ import java.util.UUID
 @Table(
     name = "auctions",
     indexes = [
-        Index(name = "idx_auctions_status_end_time", columnList = "status, end_time")
+        Index(name = "idx_auctions_status_end_time", columnList = "status, end_time"),
+        Index(name = "idx_auctions_winner_id", columnList = "winner_id")
     ]
 )
 class Auction(
@@ -49,6 +50,10 @@ class Auction(
     @JoinColumn(name = "seller_id", updatable = false, nullable = false)
     val seller: User,
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "winner_id")
+    var winner: User? = null,
+
     @Version
     var version: Long = 0
 ) {
@@ -66,6 +71,6 @@ class Auction(
         if (this is HibernateProxy) this.hibernateLazyInitializer.persistentClass.hashCode() else javaClass.hashCode()
 
     override fun toString(): String {
-        return "Auction(id=$id, title='$title', status=$status, currentHighestBid=$currentHighestBid, endTime=$endTime)"
+        return "Auction(id=$id, title='$title', status=$status, currentHighestBid=$currentHighestBid, winnerId=${winner?.id}, endTime=$endTime)"
     }
 }

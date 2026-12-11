@@ -16,17 +16,18 @@ import java.util.UUID
 @Repository
 interface AuctionRepository : JpaRepository<Auction, UUID> {
 
-    // EntityGraph Forces LEFT JOIN to avoid N+1 problem
-    @EntityGraph(attributePaths = ["seller"])
+    @EntityGraph(attributePaths = ["seller", "winner"])
     @Query("SELECT a FROM Auction a WHERE a.id = :id")
-    fun findByIdWithSeller(@Param("id") id: UUID): Optional<Auction>
+    fun findByIdWithSellerAndWinner(@Param("id") id: UUID): Optional<Auction>
 
-    // Pageable maps to SQL LIMIT & OFFSET
-    @EntityGraph(attributePaths = ["seller"])
+    @EntityGraph(attributePaths = ["seller", "winner"])
     fun findAllByStatus(status: AuctionStatus, pageable: Pageable): Page<Auction>
 
-    @EntityGraph(attributePaths = ["seller"])
+    @EntityGraph(attributePaths = ["seller", "winner"])
     fun findAllBySellerId(sellerId: UUID, pageable: Pageable): Page<Auction>
+
+    @EntityGraph(attributePaths = ["seller", "winner"])
+    fun findAllByWinnerId(winnerId: UUID, pageable: Pageable): Page<Auction>
 
     @Query("SELECT a FROM Auction a WHERE a.status = :status AND a.endTime <= :cutoff")
     fun findExpiredAuctions(
@@ -38,5 +39,4 @@ interface AuctionRepository : JpaRepository<Auction, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT a FROM Auction a WHERE a.id = :id")
     fun findByIdWithPessimisticLock(@Param("id") id: UUID): Auction?
-
 }

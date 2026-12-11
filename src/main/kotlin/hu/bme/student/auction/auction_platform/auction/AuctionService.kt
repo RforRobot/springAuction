@@ -1,24 +1,27 @@
 package hu.bme.student.auction.auction_platform.auction
 
+import hu.bme.student.auction.auction_platform.bidding.BidRepository
 import hu.bme.student.auction.auction_platform.user.UserRepository
+import org.slf4j.LoggerFactory
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
-import java.util.NoSuchElementException
-import java.util.UUID
-
-import org.slf4j.LoggerFactory
 import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
 import java.time.Instant
+import java.util.NoSuchElementException
+import java.util.UUID
 
 @Service
 @Transactional(readOnly = true)
 class AuctionService(
     private val auctionRepository: AuctionRepository,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val bidRepository: BidRepository,
+    private val eventPublisher: ApplicationEventPublisher
 ) {
 
     companion object {
@@ -48,7 +51,7 @@ class AuctionService(
     }
 
     fun getAuctionById(id: UUID): AuctionResponse {
-        val auction = auctionRepository.findByIdWithSeller(id)
+        val auction = auctionRepository.findByIdWithSellerAndWinner(id)
             .orElseThrow { NoSuchElementException("Auction not found with ID: $id") }
         return AuctionResponse.fromEntity(auction)
     }
@@ -63,9 +66,14 @@ class AuctionService(
             .map { AuctionResponse.fromEntity(it) }
     }
 
+    fun getWonAuctions(winnerId: UUID, pageable: Pageable): Page<AuctionResponse> {
+        return auctionRepository.findAllByWinnerId(winnerId, pageable)
+            .map { AuctionResponse.fromEntity(it) }
+    }
+
     @Transactional
     fun cancelAuction(auctionId: UUID, requestedByUserEmail: String): AuctionResponse {
-        val auction = auctionRepository.findByIdWithSeller(auctionId)
+        val auction = auctionRepository.findByIdWithSellerAndWinner(auctionId)
             .orElseThrow { NoSuchElementException("Auction not found with ID: $auctionId") }
 
         val normalizedEmail = requestedByUserEmail.trim().lowercase()
@@ -76,8 +84,22 @@ class AuctionService(
         check(auction.status == AuctionStatus.ACTIVE) { "Only ACTIVE auctions can be cancelled" }
         check(auction.currentHighestBid == null) { "Cannot cancel an auction that has already received bids" }
 
+        val now = Instant.now()
         auction.status = AuctionStatus.CANCELLED
-        return AuctionResponse.fromEntity(auction)
+        val savedAuction = auctionRepository.save(auction)
+
+        eventPublisher.publishEvent(
+            AuctionClosedBroadcastPayload(
+                auctionId = savedAuction.id!!,
+                status = AuctionStatus.CANCELLED,
+                finalPrice = null,
+                winnerId = null,
+                reserveMet = false,
+                closedAt = now
+            )
+        )
+
+        return AuctionResponse.fromEntity(savedAuction)
     }
 
     fun findExpiredAuctionIds(): List<UUID> {
@@ -96,23 +118,45 @@ class AuctionService(
             return
         }
 
-        if (auction.endTime.isAfter(Instant.now())) {
+        val now = Instant.now()
+        if (auction.endTime.isAfter(now)) {
             return
         }
-
-        auction.status = AuctionStatus.ENDED
-        auctionRepository.save(auction)
 
         val reserveMet = auction.reservePrice?.let { reserve ->
             (auction.currentHighestBid ?: BigDecimal.ZERO) >= reserve
         } ?: true
 
-        if (auction.currentHighestBid != null && reserveMet) {
-            logger.info("Auction {} closed successfully. Winning bid: {}", auction.id, auction.currentHighestBid)
-            // Hook for Bidding/WebSocket: broadcast AuctionEndedEvent(winner, finalPrice)
+        val winningBid = if (auction.currentHighestBid != null && reserveMet) {
+            bidRepository.findTopByAuctionIdOrderByBidAmountDesc(auctionId)
+        } else {
+            null
+        }
+
+        auction.status = AuctionStatus.ENDED
+        auction.winner = winningBid?.bidder
+        auctionRepository.save(auction)
+
+        if (winningBid != null) {
+            logger.info(
+                "Auction {} closed successfully. Winner: {}, Winning bid: {}",
+                auction.id,
+                winningBid.bidder.id,
+                winningBid.bidAmount
+            )
         } else {
             logger.info("Auction {} ended with no winner (reserve not met or no bids placed).", auction.id)
-            // Hook for Bidding/WebSocket: broadcast AuctionUnsoldEvent()
         }
+
+        eventPublisher.publishEvent(
+            AuctionClosedBroadcastPayload(
+                auctionId = auction.id!!,
+                status = AuctionStatus.ENDED,
+                finalPrice = winningBid?.bidAmount ?: auction.currentHighestBid,
+                winnerId = winningBid?.bidder?.id,
+                reserveMet = reserveMet,
+                closedAt = now
+            )
+        )
     }
 }

@@ -16,6 +16,7 @@ interface BidRepository : JpaRepository<Bid, UUID> {
     @EntityGraph(attributePaths = ["auction"])
     fun findAllByBidderIdOrderByCreatedAtDesc(bidderId: UUID, pageable: Pageable): Page<Bid>
 
+    @EntityGraph(attributePaths = ["bidder"])
     @Query("SELECT b FROM Bid b WHERE b.auction.id = :auctionId ORDER BY b.bidAmount DESC LIMIT 1")
     fun findTopByAuctionIdOrderByBidAmountDesc(@Param("auctionId") auctionId: UUID): Bid?
 }

@@ -40,7 +40,9 @@ data class AuctionResponse(
     val startTime: Instant,
     val endTime: Instant,
     val sellerId: UUID,
-    val sellerEmail: String
+    val sellerEmail: String,
+    val winnerId: UUID?,
+    val winnerEmail: String?
 ) {
     companion object {
         fun fromEntity(auction: Auction): AuctionResponse = AuctionResponse(
@@ -54,7 +56,18 @@ data class AuctionResponse(
             startTime = auction.startTime,
             endTime = auction.endTime,
             sellerId = auction.seller.id ?: throw IllegalStateException("Seller ID cannot be null"),
-            sellerEmail = auction.seller.email
+            sellerEmail = auction.seller.email,
+            winnerId = auction.winner?.id,
+            winnerEmail = auction.winner?.email
         )
     }
 }
+
+data class AuctionClosedBroadcastPayload(
+    val auctionId: UUID,
+    val status: AuctionStatus,
+    val finalPrice: BigDecimal?,
+    val winnerId: UUID?,
+    val reserveMet: Boolean,
+    val closedAt: Instant
+)
