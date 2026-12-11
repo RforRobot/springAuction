@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.authentication.BadCredentialsException
+import org.springframework.security.authentication.DisabledException
 import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
@@ -37,6 +38,18 @@ class AuthExceptionHandler : BaseExceptionHandler() {
         return buildResponse(
             status = HttpStatus.FORBIDDEN,
             message = "Access denied: insufficient permissions",
+            request = request
+        )
+    }
+
+    @ExceptionHandler(DisabledException::class)
+    fun handleDisabledException(
+        ex: DisabledException,
+        request: HttpServletRequest
+    ): ResponseEntity<ErrorResponse> {
+        return buildResponse(
+            status = HttpStatus.FORBIDDEN,
+            message = ex.message ?: "User account is disabled",
             request = request
         )
     }
