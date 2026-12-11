@@ -71,6 +71,16 @@ class LocalDataSeeder(
             )
         )
 
+        val admin = userRepository.save(
+            User(
+                email = "admin@example.com",
+                passwordHash = encodedPassword,
+                name = "Admin User",
+                role = Role.ROLE_ADMIN,
+                balance = BigDecimal.ZERO
+            )
+        )
+
         val now = Instant.now()
 
         // Active auction with active bidding history

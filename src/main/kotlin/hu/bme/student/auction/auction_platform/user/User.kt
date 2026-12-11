@@ -29,7 +29,10 @@ class User(
     var role: Role = Role.ROLE_USER,
 
     @Column(nullable = false, precision = 12, scale = 2)
-    var balance: BigDecimal = BigDecimal.ZERO
+    var balance: BigDecimal = BigDecimal.ZERO,
+
+    @Column(nullable = false, columnDefinition = "boolean not null default true")
+    var enabled: Boolean = true
 ) : UserDetails {
 
     override fun getAuthorities(): Collection<GrantedAuthority> =
@@ -45,7 +48,7 @@ class User(
 
     override fun isCredentialsNonExpired(): Boolean = true
 
-    override fun isEnabled(): Boolean = true
+    override fun isEnabled(): Boolean = enabled
 
     final override fun equals(other: Any?): Boolean {
         if (this === other) return true
