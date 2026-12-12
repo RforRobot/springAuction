@@ -1,6 +1,6 @@
 # Online Aukciós Platform — Backend API
 
-Ez egy AI fordítása az angol Readme-nek. Elolvastam és szerkesztettem, tartalmilag rendben van, de a szakszavak magyar fordításában nem vagyok biztos, csak angolul ismerem őket. Ha valami nem egyértelmű, javaslom az [angol README](readme.md) olvasását.
+Ez egy AI fordítása az angol Readme-nek. Elolvastam és szerkesztettem, tartalmilag rendben van, de a szakszavak magyar fordításában nem vagyok biztos, csak angolul ismerem őket. Ha valami nem egyértelmű, javaslom az [angol README](README.md) olvasását.
 
 ---
 
