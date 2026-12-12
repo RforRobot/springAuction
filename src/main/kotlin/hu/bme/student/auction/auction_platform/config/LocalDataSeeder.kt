@@ -169,6 +169,6 @@ class LocalDataSeeder(
             )
         )
 
-        log.info("Local development dataset seeded successfully (3 users, 3 auctions, 5 bids).")
+        log.info("Local development dataset seeded successfully.")
     }
 }

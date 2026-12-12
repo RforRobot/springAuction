@@ -18,7 +18,7 @@ data class BidResponse(
     val id: UUID,
     val auctionId: UUID,
     val bidderId: UUID,
-    val bidderEmail: String,
+    val bidderName: String,
     val bidAmount: BigDecimal,
     val createdAt: Instant
 ) {
@@ -27,7 +27,7 @@ data class BidResponse(
             id = bid.id!!,
             auctionId = bid.auction.id!!,
             bidderId = bid.bidder.id!!,
-            bidderEmail = bid.bidder.email,
+            bidderName = bid.bidder.name,
             bidAmount = bid.bidAmount,
             createdAt = bid.createdAt
         )
