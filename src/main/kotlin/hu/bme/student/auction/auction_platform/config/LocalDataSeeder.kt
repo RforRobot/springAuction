@@ -144,7 +144,7 @@ class LocalDataSeeder(
                 startingPrice = BigDecimal("40.0000"),
                 reservePrice = BigDecimal("60.0000"),
                 currentHighestBid = BigDecimal("85.0000"),
-                status = AuctionStatus.ENDED, // Replace with your AuctionStatus terminal constant if named differently
+                status = AuctionStatus.ENDED,
                 startTime = now.minus(5, ChronoUnit.DAYS),
                 endTime = now.minus(1, ChronoUnit.DAYS),
                 seller = seller,

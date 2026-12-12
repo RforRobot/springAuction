@@ -1,6 +1,7 @@
 package hu.bme.student.auction.auction_platform.auction
 
 import hu.bme.student.auction.auction_platform.bidding.BidRepository
+import hu.bme.student.auction.auction_platform.common.ResourceNotFoundException
 import hu.bme.student.auction.auction_platform.user.UserRepository
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
@@ -32,7 +33,7 @@ class AuctionService(
     fun createAuction(request: CreateAuctionRequest, sellerEmail: String): AuctionResponse {
         val normalizedEmail = sellerEmail.trim().lowercase()
         val seller = userRepository.findByEmail(normalizedEmail)
-            ?: throw NoSuchElementException("Authenticated seller not found")
+            ?: throw ResourceNotFoundException("Authenticated seller not found")
 
         request.reservePrice?.let {
             require(it >= request.startingPrice) { "Reserve price cannot be lower than the starting price" }
@@ -52,7 +53,7 @@ class AuctionService(
 
     fun getAuctionById(id: UUID): AuctionResponse {
         val auction = auctionRepository.findByIdWithSellerAndWinner(id)
-            .orElseThrow { NoSuchElementException("Auction not found with ID: $id") }
+            .orElseThrow { ResourceNotFoundException("Auction not found with ID: $id") }
         return AuctionResponse.fromEntity(auction)
     }
 
@@ -73,16 +74,21 @@ class AuctionService(
 
     @Transactional
     fun cancelAuction(auctionId: UUID, requestedByUserEmail: String): AuctionResponse {
-        val auction = auctionRepository.findByIdWithSellerAndWinner(auctionId)
-            .orElseThrow { NoSuchElementException("Auction not found with ID: $auctionId") }
+
+        val auction = auctionRepository.findByIdWithPessimisticLock(auctionId)
+            ?: throw ResourceNotFoundException("Auction not found with ID: $auctionId")
 
         val normalizedEmail = requestedByUserEmail.trim().lowercase()
         if (auction.seller.email != normalizedEmail) {
             throw AccessDeniedException("You are not authorized to cancel this auction")
         }
 
-        check(auction.status == AuctionStatus.ACTIVE) { "Only ACTIVE auctions can be cancelled" }
-        check(auction.currentHighestBid == null) { "Cannot cancel an auction that has already received bids" }
+        if (auction.status != AuctionStatus.ACTIVE) {
+            throw AuctionCancellationException("Only ACTIVE auctions can be cancelled")
+        }
+        if (auction.currentHighestBid != null) {
+            throw AuctionCancellationException("Cannot cancel an auction that has already received bids")
+        }
 
         val now = Instant.now()
         auction.status = AuctionStatus.CANCELLED
@@ -112,7 +118,7 @@ class AuctionService(
     // Isolated transaction
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     fun closeAuction(auctionId: UUID) {
-        val auction = auctionRepository.findById(auctionId).orElse(null) ?: return
+        val auction = auctionRepository.findByIdWithPessimisticLock(auctionId) ?: return
 
         if (auction.status != AuctionStatus.ACTIVE) {
             return

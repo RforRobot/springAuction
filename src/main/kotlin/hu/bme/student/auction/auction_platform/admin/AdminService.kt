@@ -30,12 +30,11 @@ class AdminService(
 
     @Transactional
     fun deleteAuction(auctionId: UUID) {
-        if (!auctionRepository.existsById(auctionId)) {
-            throw ResourceNotFoundException("Auction not found with id: $auctionId")
-        }
+        val auction = auctionRepository.findByIdWithPessimisticLock(auctionId)
+            ?: throw ResourceNotFoundException("Auction not found with id: $auctionId")
 
         bidRepository.deleteAllByAuctionId(auctionId)
-        auctionRepository.deleteById(auctionId)
+        auctionRepository.delete(auction)
     }
 
     @Transactional
@@ -43,8 +42,9 @@ class AdminService(
         val bid = bidRepository.findById(bidId)
             .orElseThrow { ResourceNotFoundException("Bid not found with id: $bidId") }
 
-        val auction = bid.auction
-        val auctionId = requireNotNull(auction.id) { "Auction ID must not be null" }
+        val auctionId = requireNotNull(bid.auction.id) { "Auction ID must not be null" }
+        val auction = auctionRepository.findByIdWithPessimisticLock(auctionId)
+            ?: throw ResourceNotFoundException("Auction not found with id: $auctionId")
 
         bidRepository.delete(bid)
         bidRepository.flush()

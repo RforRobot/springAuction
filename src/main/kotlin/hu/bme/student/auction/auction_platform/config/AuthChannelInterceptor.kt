@@ -67,6 +67,11 @@ class AuthChannelInterceptor(
                 throw MessageDeliveryException(message, "Invalid or expired JWT")
             }
 
+            if (!userDetails.isEnabled) {
+                log.warn("Rejected STOMP CONNECT frame: user account {} is disabled", username)
+                throw MessageDeliveryException(message, "User account is disabled")
+            }
+
             val authentication = UsernamePasswordAuthenticationToken(
                 userDetails,
                 null,

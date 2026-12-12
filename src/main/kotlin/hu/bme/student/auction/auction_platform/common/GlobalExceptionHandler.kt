@@ -9,10 +9,14 @@ import org.springframework.validation.FieldError
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.orm.ObjectOptimisticLockingFailureException
+import org.slf4j.LoggerFactory
 
 @RestControllerAdvice
 @Order(Ordered.LOWEST_PRECEDENCE)
 class GlobalExceptionHandler : BaseExceptionHandler() {
+
+    private val logger = LoggerFactory.getLogger(GlobalExceptionHandler::class.java)
 
     @ExceptionHandler(MethodArgumentNotValidException::class)
     fun handleValidationException(
@@ -57,14 +61,27 @@ class GlobalExceptionHandler : BaseExceptionHandler() {
         )
     }
 
+    @ExceptionHandler(ObjectOptimisticLockingFailureException::class)
+    fun handleOptimisticLockingFailure(
+        ex: ObjectOptimisticLockingFailureException,
+        request: HttpServletRequest
+    ): ResponseEntity<ErrorResponse> {
+        return buildResponse(
+            status = HttpStatus.CONFLICT,
+            message = "The resource was modified concurrently. Please retry your request.",
+            request = request
+        )
+    }
+
     @ExceptionHandler(Exception::class)
     fun handleGeneralException(
         ex: Exception,
         request: HttpServletRequest
     ): ResponseEntity<ErrorResponse> {
+        logger.error("Unhandled exception on {} {}", request.method, request.requestURI, ex)
         return buildResponse(
             status = HttpStatus.INTERNAL_SERVER_ERROR,
-            message = ex.message ?: "An unexpected error occurred",
+            message = "An unexpected error occurred",
             request = request
         )
     }

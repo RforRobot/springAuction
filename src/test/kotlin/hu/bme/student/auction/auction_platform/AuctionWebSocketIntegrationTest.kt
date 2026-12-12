@@ -109,8 +109,6 @@ class AuctionWebSocketIntegrationTest : BaseIntegrationTest() {
 
             auctionService.closeAuction(auction.id)
 
-            auctionService.closeAuction(auction.id)
-
             val event = receivedPayload.get(5, TimeUnit.SECONDS)
             assertNotNull(event)
             assertEquals(auction.id, event.auctionId)

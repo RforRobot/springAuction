@@ -7,7 +7,7 @@ import hu.bme.student.auction.auction_platform.common.ResourceNotFoundException
 import hu.bme.student.auction.auction_platform.user.User
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
-import org.springframework.messaging.simp.SimpMessagingTemplate
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
@@ -18,7 +18,7 @@ import java.util.UUID
 class BidService(
     private val bidRepository: BidRepository,
     private val auctionRepository: AuctionRepository,
-    private val messagingTemplate: SimpMessagingTemplate
+    private val eventPublisher: ApplicationEventPublisher
 ) {
 
     @Transactional
@@ -104,6 +104,6 @@ class BidService(
             bidId = bidResponse.id,
             timestamp = bidResponse.createdAt
         )
-        messagingTemplate.convertAndSend("/topic/auctions/${bidResponse.auctionId}/bids", payload)
+        eventPublisher.publishEvent(payload)
     }
 }
