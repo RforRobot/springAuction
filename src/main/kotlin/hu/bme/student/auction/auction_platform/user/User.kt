@@ -28,7 +28,7 @@ class User(
     @Column(nullable = false)
     var role: Role = Role.ROLE_USER,
 
-    @Column(nullable = false, precision = 12, scale = 2)
+    @Column(nullable = false, precision = 19, scale = 4)
     var balance: BigDecimal = BigDecimal.ZERO,
 
     @Column(nullable = false, columnDefinition = "boolean not null default true")

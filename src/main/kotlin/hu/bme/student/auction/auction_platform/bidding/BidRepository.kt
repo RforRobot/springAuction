@@ -21,7 +21,7 @@ interface BidRepository : JpaRepository<Bid, UUID> {
     @Query("SELECT b FROM Bid b WHERE b.auction.id = :auctionId ORDER BY b.bidAmount DESC LIMIT 1")
     fun findTopByAuctionIdOrderByBidAmountDesc(@Param("auctionId") auctionId: UUID): Bid?
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM Bid b WHERE b.auction.id = :auctionId")
     fun deleteAllByAuctionId(@Param("auctionId") auctionId: UUID)
 }

@@ -5,6 +5,7 @@ import hu.bme.student.auction.auction_platform.auction.AuctionRepository
 import hu.bme.student.auction.auction_platform.auction.AuctionStatus
 import hu.bme.student.auction.auction_platform.common.ResourceNotFoundException
 import hu.bme.student.auction.auction_platform.user.User
+import hu.bme.student.auction.auction_platform.user.UserRepository
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.context.ApplicationEventPublisher
@@ -18,34 +19,61 @@ import java.util.UUID
 class BidService(
     private val bidRepository: BidRepository,
     private val auctionRepository: AuctionRepository,
-    private val eventPublisher: ApplicationEventPublisher
+    private val eventPublisher: ApplicationEventPublisher,
+    private val userRepository: UserRepository
 ) {
 
     @Transactional
     fun placeBid(auctionId: UUID, bidder: User, request: PlaceBidRequest): BidResponse {
         val now = Instant.now()
 
-        // XLOCK
+        // Lock Auction
         val auction = auctionRepository.findByIdWithPessimisticLock(auctionId)
             ?: throw ResourceNotFoundException("Auction with id $auctionId not found")
 
         validateAuctionAcceptingBids(auction, now)
 
-        if (auction.seller.id == bidder.id) {
+        val bidderId = requireNotNull(bidder.id) { "Bidder ID must not be null" }
+        if (auction.seller.id == bidderId) {
             throw SelfBiddingProhibitedException("Sellers are prohibited from bidding on their own listings")
         }
 
-        // Min increase
         val minimumRequired = calculateMinimumRequiredBid(auction)
         if (request.bidAmount < minimumRequired) {
             throw InvalidBidException("Bid of ${request.bidAmount} is insufficient. Minimum required bid is $minimumRequired")
+        }
+
+        val previousHighestBid = bidRepository.findTopByAuctionIdOrderByBidAmountDesc(auctionId)
+        val previousBidderId = previousHighestBid?.bidder?.id
+
+        // Lock User(s) in deterministic UUID order
+        val lockedUsers = lockUsersInOrder(listOfNotNull(bidderId, previousBidderId))
+        val lockedBidder = lockedUsers.getValue(bidderId)
+
+        if (previousHighestBid != null && previousBidderId == bidderId) {
+            // Bidder is raising their own highest bid: only hold the delta
+            val additionalHold = request.bidAmount.subtract(previousHighestBid.bidAmount)
+            if (lockedBidder.balance < additionalHold) {
+                throw InsufficientBalanceException("Insufficient balance. Required additional hold: $additionalHold")
+            }
+            lockedBidder.balance = lockedBidder.balance.subtract(additionalHold)
+        } else {
+            if (lockedBidder.balance < request.bidAmount) {
+                throw InsufficientBalanceException("Insufficient balance. Required: ${request.bidAmount}")
+            }
+            lockedBidder.balance = lockedBidder.balance.subtract(request.bidAmount)
+
+            if (previousHighestBid != null && previousBidderId != null) {
+                val lockedPreviousBidder = lockedUsers.getValue(previousBidderId)
+                lockedPreviousBidder.balance = lockedPreviousBidder.balance.add(previousHighestBid.bidAmount)
+            }
         }
 
         val bid = bidRepository.save(
             Bid(
                 bidAmount = request.bidAmount,
                 auction = auction,
-                bidder = bidder,
+                bidder = lockedBidder,
                 createdAt = now
             )
         )
@@ -53,11 +81,16 @@ class BidService(
         auction.currentHighestBid = request.bidAmount
 
         val response = BidResponse.fromEntity(bid)
-
-        // STOMP update
         broadcastBidUpdate(response)
 
         return response
+    }
+
+    private fun lockUsersInOrder(userIds: List<UUID>): Map<UUID, User> {
+        return userIds.distinct().sorted().associateWith { id ->
+            userRepository.findByIdWithPessimisticLock(id)
+                ?: throw ResourceNotFoundException("User with id $id not found")
+        }
     }
 
     @Transactional(readOnly = true)

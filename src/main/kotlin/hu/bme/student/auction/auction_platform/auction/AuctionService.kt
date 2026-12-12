@@ -129,14 +129,26 @@ class AuctionService(
             return
         }
 
+        val topBid = if (auction.currentHighestBid != null) {
+            bidRepository.findTopByAuctionIdOrderByBidAmountDesc(auctionId)
+        } else {
+            null
+        }
+
         val reserveMet = auction.reservePrice?.let { reserve ->
             (auction.currentHighestBid ?: BigDecimal.ZERO) >= reserve
         } ?: true
 
-        val winningBid = if (auction.currentHighestBid != null && reserveMet) {
-            bidRepository.findTopByAuctionIdOrderByBidAmountDesc(auctionId)
-        } else {
-            null
+        val winningBid = if (topBid != null && reserveMet) topBid else null
+
+        if (winningBid != null) {
+            val seller = userRepository.findByIdWithPessimisticLock(auction.seller.id!!)
+                ?: throw ResourceNotFoundException("Seller not found with ID: ${auction.seller.id}")
+            seller.balance = seller.balance.add(winningBid.bidAmount)
+        } else if (topBid != null) {
+            val topBidder = userRepository.findByIdWithPessimisticLock(topBid.bidder.id!!)
+                ?: throw ResourceNotFoundException("Bidder not found with ID: ${topBid.bidder.id}")
+            topBidder.balance = topBidder.balance.add(topBid.bidAmount)
         }
 
         auction.status = AuctionStatus.ENDED

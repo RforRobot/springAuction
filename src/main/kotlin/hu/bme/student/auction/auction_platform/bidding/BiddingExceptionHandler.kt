@@ -26,8 +26,11 @@ class BiddingExceptionHandler : BaseExceptionHandler() {
         )
     }
 
-    @ExceptionHandler(InvalidBidException::class, SelfBiddingProhibitedException::class)
-    fun handleInvalidBid(
+    @ExceptionHandler(
+        InvalidBidException::class,
+        SelfBiddingProhibitedException::class,
+        InsufficientBalanceException::class
+    )fun handleInvalidBid(
         ex: RuntimeException,
         request: HttpServletRequest
     ): ResponseEntity<ErrorResponse> {
@@ -37,4 +40,6 @@ class BiddingExceptionHandler : BaseExceptionHandler() {
             request = request
         )
     }
+
+
 }
